@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#065f46" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="農藝分場打卡" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <title>臺大農場農藝分場服勤打卡系統</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #eef2ee;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .clock-digits {
+      font-variant-numeric: tabular-nums;
+    }
+    .duty-card {
+      transition: all 0.18s ease;
+    }
+    .duty-card.selected {
+      border-color: #15803d;
+      background-color: #f0fdf4;
+      box-shadow: 0 0 0 2px rgba(21, 128, 61, 0.18);
+    }
+    .sheet-table th, .sheet-table td {
+      white-space: nowrap;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.92); opacity: 0.7; }
+      70% { transform: scale(1.12); opacity: 0; }
+      100% { transform: scale(1.12); opacity: 0; }
+    }
+    .pulse-ring {
+      animation: pulseRing 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    header {
+      padding-top: calc(1.25rem + env(safe-area-inset-top));
+    }
+    nav {
+      padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-800 flex flex-col items-center justify-start sm:py-6 sm:px-4">
+
+  <!-- App Shell (Mobile-First Container) -->
+  <div class="w-full max-w-md bg-white sm:rounded-3xl sm:shadow-xl sm:border sm:border-emerald-900/10 min-h-screen sm:min-h-[780px] flex flex-col overflow-hidden relative">
+
+
+
+    <!-- App Header -->
+    <header class="bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-700 text-white px-5 pt-5 pb-5 relative">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center border border-white/20">
+            <i data-lucide="sprout" class="w-5 h-5 text-amber-300"></i>
+          </div>
+          <div>
+            <h1 class="text-sm sm:text-base font-bold tracking-wide leading-tight">臺大農場農藝分場服勤打卡系統</h1>
+            <p id="headerSubtitle" class="text-xs text-emerald-100/90 mt-0.5">首次使用請先註冊綁定裝置</p>
+          </div>
+        </div>
+        <span id="connectionBadge" class="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-emerald-50">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>
+          本機測試模式
+        </span>
+      </div>
+
+      <!-- User Info Pill (Visible after registration) -->
+      <div id="headerUserBar" class="hidden mt-4 bg-black/15 rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-xs border border-white/10">
+        <div class="flex items-center gap-2 min-w-0">
+          <i data-lucide="user-check" class="w-4 h-4 text-emerald-200 shrink-0"></i>
+          <span id="headerUserName" class="font-semibold text-white truncate"></span>
+        </div>
+        <div class="flex items-center gap-1.5 text-emerald-100/90 shrink-0 font-mono text-[11px]">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+          <span id="headerDeviceId"></span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="flex-1 overflow-y-auto px-5 py-5 bg-slate-50/70 pb-24">
+
+      <!-- ==================== TAB 1: 打卡主畫面 ==================== -->
+      <section id="tabPunch" class="space-y-4">
+
+        <!-- VIEW A: 首次註冊畫面 (First-time Registration) -->
+        <div id="viewRegister" class="space-y-4">
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+            <div class="flex items-center gap-3 mb-4">
+              <div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                <i data-lucide="shield-check" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">首次開啟：帳號申請與裝置綁定</h2>
+                <p class="text-xs text-slate-500 mt-0.5">輸入姓名即可完成申請，系統將自動綁定此手機代碼</p>
+              </div>
+            </div>
+
+            <form id="registerForm" class="space-y-4">
+              <div>
+                <label for="regNameInput" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                  真實姓名 <span class="text-rose-500">*</span>
+                </label>
+                <input
+                  id="regNameInput"
+                  type="text"
+                  required
+                  maxlength="20"
+                  placeholder="請輸入您的姓名（例如：王小明）"
+                  class="w-full px-4 py-3 rounded-xl border border-slate-300 text-base focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 bg-white"
+                />
+              </div>
+
+              <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200">
+                <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+                  <span class="font-medium flex items-center gap-1.5">
+                    <i data-lucide="fingerprint" class="w-3.5 h-3.5 text-emerald-700"></i>
+                    本機專屬裝置識別碼
+                  </span>
+                  <span class="text-[11px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">自動綁定</span>
+                </div>
+                <div id="regDeviceIdDisplay" class="font-mono text-xs font-semibold text-slate-800 tracking-wide break-all mt-1"></div>
+                <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                  註冊後此帳號將與本機專屬裝置識別碼綁定，避免代打卡情形，並自動上傳至官方彙整資料表。
+                </p>
+              </div>
+
+              <button
+                type="submit"
+                class="w-full py-3.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 active:scale-[0.99] text-white font-semibold text-base shadow-sm transition flex items-center justify-center gap-2"
+              >
+                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                申請帳號並進入打卡
+              </button>
+            </form>
+          </div>
+
+
+        </div>
+
+        <!-- VIEW B: 打卡畫面 (Check-in / Check-out View) -->
+        <div id="viewMainPunch" class="hidden space-y-4">
+
+          <!-- Live Clock Card -->
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 text-center">
+            <div class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1 rounded-full mb-2">
+              <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-emerald-700"></i>
+              <span id="liveDateDisplay">----/--/--</span>
+            </div>
+            <div id="liveTimeDisplay" class="clock-digits text-4xl font-bold text-slate-900 tracking-tight my-1">
+              00:00:00
+            </div>
+            <p class="text-xs text-slate-400">現在時間（即時更新）</p>
+          </div>
+
+          <!-- GPS Geofence Status Card -->
+          <div id="gpsStatusCard" class="rounded-2xl p-4 border transition-all">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-3">
+                <div id="gpsIconWrap" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                  <i data-lucide="map-pin" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <div id="gpsStatusTitle" class="font-bold text-sm">正在定位檢核...</div>
+                  <div id="gpsStatusDesc" class="text-xs mt-0.5 opacity-90">請稍候</div>
+                  <div id="gpsCoordMeta" class="text-[11px] font-mono mt-1 opacity-75"></div>
+                </div>
+              </div>
+              <button id="refreshGpsBtn" type="button" class="shrink-0 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-white/80 hover:bg-white border border-black/10 flex items-center gap-1 transition">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                重測
+              </button>
+            </div>
+          </div>
+
+          <!-- Out of Range Blocker -->
+          <div id="outOfRangeBox" class="hidden bg-rose-50 border-2 border-rose-200 rounded-2xl p-6 text-center space-y-2.5">
+            <div class="w-14 h-14 mx-auto rounded-full bg-rose-100 text-rose-600 flex items-center justify-center">
+              <i data-lucide="map-pin-off" class="w-7 h-7"></i>
+            </div>
+            <h3 class="text-xl font-bold text-rose-700">目前你不在農場範圍內</h3>
+            <p id="outOfRangeDetail" class="text-xs text-rose-600/90 leading-relaxed">
+              您目前的位置超出指定 GPS 打卡範圍，請移動至農場內後點擊「重測」。
+            </p>
+
+          </div>
+
+          <!-- In-Range Punch Area -->
+          <div id="inRangePunchBox" class="hidden space-y-4">
+
+            <!-- State 1: 尚未簽到 -> 顯示服勤類別 + 僅顯示「簽到」按鍵 -->
+            <div id="stateNotCheckedIn" class="space-y-4">
+              <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                <div class="flex items-center justify-between mb-3">
+                  <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                    <i data-lucide="briefcase" class="w-4 h-4 text-emerald-700"></i>
+                    選擇服勤類別
+                  </h3>
+                  <span class="text-[11px] text-slate-500">單選（必填）</span>
+                </div>
+
+                <div id="dutyCategoryList" class="grid grid-cols-1 gap-2.5" role="radiogroup" aria-label="服勤類別">
+                  <button type="button" data-duty="環境教育解說" class="duty-card w-full text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white flex items-center justify-between hover:border-emerald-300">
+                    <div class="flex items-center gap-3">
+                      <div class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                        <i data-lucide="trees" class="w-5 h-5"></i>
+                      </div>
+                      <div>
+                        <div class="font-semibold text-sm text-slate-800">環境教育解說</div>
+                        <div class="text-[11px] text-slate-500">園區生態導覽與環教課程</div>
+                      </div>
+                    </div>
+                    <span class="radio-dot w-5 h-5 rounded-full border-2 border-slate-300 flex items-center justify-center shrink-0">
+                      <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 hidden"></span>
+                    </span>
+                  </button>
+
+                  <button type="button" data-duty="稻香館" class="duty-card w-full text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white flex items-center justify-between hover:border-emerald-300">
+                    <div class="flex items-center gap-3">
+                      <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+                        <i data-lucide="wheat" class="w-5 h-5"></i>
+                      </div>
+                      <div>
+                        <div class="font-semibold text-sm text-slate-800">稻香館</div>
+                        <div class="text-[11px] text-slate-500">館內駐點接待與解說服務</div>
+                      </div>
+                    </div>
+                    <span class="radio-dot w-5 h-5 rounded-full border-2 border-slate-300 flex items-center justify-center shrink-0">
+                      <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 hidden"></span>
+                    </span>
+                  </button>
+
+                  <button type="button" data-duty="其他" class="duty-card w-full text-left p-3.5 rounded-xl border-2 border-slate-200 bg-white flex items-center justify-between hover:border-emerald-300">
+                    <div class="flex items-center gap-3">
+                      <div class="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+                      </div>
+                      <div>
+                        <div class="font-semibold text-sm text-slate-800">其他</div>
+                        <div class="text-[11px] text-slate-500">一般行政支援或其他服勤任務</div>
+                      </div>
+                    </div>
+                    <span class="radio-dot w-5 h-5 rounded-full border-2 border-slate-300 flex items-center justify-center shrink-0">
+                      <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 hidden"></span>
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 僅顯示簽到按鍵 -->
+              <button
+                id="checkInBtn"
+                type="button"
+                disabled
+                class="w-full py-4 rounded-2xl font-bold text-lg shadow-md transition flex items-center justify-center gap-2 bg-slate-300 text-slate-500 cursor-not-allowed"
+              >
+                <i data-lucide="log-in" class="w-5 h-5"></i>
+                <span>簽到</span>
+              </button>
+              <p id="checkInHint" class="text-center text-xs text-slate-500">請先選擇一項「服勤類別」後即可簽到</p>
+            </div>
+
+            <!-- State 2: 已簽到 -> 不顯示服勤類別選項，僅顯示現在時間與「簽退」按鍵 -->
+            <div id="stateCheckedIn" class="hidden space-y-4">
+              <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center justify-between">
+                <div>
+                  <div class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+                    <span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+                    今日已簽到（服勤中）
+                  </div>
+                  <div class="text-xs text-emerald-700/90 mt-1">
+                    簽到時間：<span id="activeCheckInTime" class="font-mono font-semibold"></span>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div class="text-[11px] text-emerald-700">已服勤</div>
+                  <div id="elapsedTimer" class="clock-digits text-sm font-bold text-emerald-900">00:00:00</div>
+                </div>
+              </div>
+
+              <!-- 僅顯示簽退按鍵 -->
+              <button
+                id="checkOutBtn"
+                type="button"
+                class="w-full py-4 rounded-2xl bg-amber-600 hover:bg-amber-700 active:scale-[0.99] text-white font-bold text-lg shadow-md transition flex items-center justify-center gap-2"
+              >
+                <i data-lucide="log-out" class="w-5 h-5"></i>
+                <span>簽退</span>
+              </button>
+            </div>
+
+
+
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: 服勤紀錄 ==================== -->
+      <section id="tabSheets" class="hidden space-y-4">
+
+        <!-- 當年度服勤時數統計卡 -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-700"></i>
+              年度服勤時數統計
+            </h2>
+            <span id="ytdPeriodLabel" class="text-[11px] font-mono text-slate-500"></span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <!-- 環教時數 -->
+            <div class="rounded-xl bg-emerald-50 border border-emerald-200/80 p-3.5">
+              <div class="flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+                <i data-lucide="trees" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>環教時數</span>
+              </div>
+              <div class="mt-2 flex items-baseline gap-1">
+                <span id="envEduHoursDecimal" class="clock-digits text-2xl font-bold text-emerald-900">0.00</span>
+                <span class="text-xs font-medium text-emerald-700">小時</span>
+              </div>
+              <div id="envEduHoursDetail" class="text-[11px] text-emerald-700/80 mt-0.5">0 小時 0 分 0 秒</div>
+              <div class="text-[10px] text-emerald-700/70 mt-1.5 pt-1.5 border-t border-emerald-200/70">環境教育解說＋稻香館</div>
+            </div>
+
+            <!-- 其他時數 -->
+            <div class="rounded-xl bg-amber-50 border border-amber-200/80 p-3.5">
+              <div class="flex items-center gap-1.5 text-xs font-semibold text-amber-800">
+                <i data-lucide="clipboard-list" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>其他時數</span>
+              </div>
+              <div class="mt-2 flex items-baseline gap-1">
+                <span id="otherHoursDecimal" class="clock-digits text-2xl font-bold text-amber-900">0.00</span>
+                <span class="text-xs font-medium text-amber-700">小時</span>
+              </div>
+              <div id="otherHoursDetail" class="text-[11px] text-amber-700/80 mt-0.5">0 小時 0 分 0 秒</div>
+              <div class="text-[10px] text-amber-700/70 mt-1.5 pt-1.5 border-t border-amber-200/70">其他服勤類別</div>
+            </div>
+          </div>
+
+          <p class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200/70 rounded-xl px-3 py-2 flex items-start gap-1.5 leading-relaxed">
+            <i data-lucide="info" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i>
+            <span>本時數統計為系統計算參考，實際時數認定以場方公告為準</span>
+          </p>
+        </div>
+
+        <!-- 打卡紀錄卡片 -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+          <div class="flex items-center gap-2 mb-3">
+            <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+              <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">打卡紀錄（<span id="recordCountBadge">0</span> 筆）</h2>
+              <p id="personalRecordSubtitle" class="text-[11px] text-slate-500">僅顯示您個人的服勤打卡紀錄</p>
+            </div>
+          </div>
+
+          <!-- 個人打卡紀錄表 -->
+          <div id="sheetRecordsWrap" class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="sheet-table w-full text-xs text-left">
+              <thead class="bg-emerald-50 text-emerald-900 border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2 font-semibold">打卡日期</th>
+                  <th class="px-3 py-2 font-semibold">服勤類別</th>
+                  <th class="px-3 py-2 font-semibold">簽到時間</th>
+                  <th class="px-3 py-2 font-semibold">簽退時間</th>
+                  <th class="px-3 py-2 font-semibold">工作時間</th>
+                </tr>
+              </thead>
+              <tbody id="recordsTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: 設定 ==================== -->
+      <section id="tabSettings" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-rose-200/80 space-y-4">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+              <i data-lucide="smartphone-nfc" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-900">解除綁定手機</h2>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                解除綁定後，此手機將取消目前的個人帳號連結並重新產生專屬裝置識別碼，下次使用需重新輸入姓名申請帳號。
+              </p>
+            </div>
+          </div>
+
+          <div id="settingsBoundSummary" class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 text-xs space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-500">目前綁定帳號</span>
+              <span id="settingsBoundName" class="font-semibold text-slate-800">尚未綁定</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-slate-500 shrink-0">本機專屬裝置識別碼</span>
+              <span id="settingsBoundDevice" class="font-mono text-[11px] text-slate-700 truncate"></span>
+            </div>
+          </div>
+
+          <button id="resetDeviceBtn" type="button" class="w-full py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2">
+            <i data-lucide="unlink" class="w-4 h-4"></i>
+            <span>解除綁定手機</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="absolute bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-3 py-2 flex items-center justify-around z-20">
+      <button id="navPunch" type="button" class="nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-emerald-700 font-semibold text-xs">
+        <i data-lucide="clock" class="w-5 h-5"></i>
+        <span>打卡</span>
+      </button>
+      <button id="navSheets" type="button" class="nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-slate-400 hover:text-slate-700 text-xs">
+        <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+        <span>服勤紀錄</span>
+      </button>
+      <button id="navSettings" type="button" class="nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-slate-400 hover:text-slate-700 text-xs">
+        <i data-lucide="settings" class="w-5 h-5"></i>
+        <span>設定</span>
+      </button>
+    </nav>
+
+    <!-- Unbind Confirmation Modal -->
+    <div id="unbindModal" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-xl border border-slate-200 space-y-4">
+        <div class="flex items-center gap-2.5 text-rose-700">
+          <div class="w-9 h-9 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
+            <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-900">確認解除綁定手機？</h3>
+        </div>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          解除後將登出目前帳號並回到首次申請畫面（已上傳至官方資料表的服勤紀錄不受影響）。
+        </p>
+        <div class="flex gap-2 pt-1">
+          <button id="cancelUnbindBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+            取消
+          </button>
+          <button id="confirmUnbindBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition">
+            確認解除
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toastEl" class="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity duration-200 max-w-xs w-max px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold text-white bg-slate-900/95 flex items-center gap-2">
+      <span id="toastText"></span>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- Safe Storage Helper ----------
+      const STORAGE_KEY = 'farm_checkin_app_v1';
+      function loadStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+      function saveStorage(data) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        } catch (e) {
+          // Ignore storage quota or sandbox restrictions
+        }
+      }
+
+      // ---------- Generate Persistent Device UUID (本機專屬裝置識別碼) ----------
+      function generateDeviceId() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+          return 'DEV-' + window.crypto.randomUUID().toUpperCase();
+        }
+        const tpl = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx';
+        const uuid = tpl.replace(/[xy]/g, (c) => {
+          const r = (Math.random() * 16) | 0;
+          const v = c === 'x' ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
+        return 'DEV-' + uuid.toUpperCase();
+      }
+      function shortDeviceId(id) {
+        if (!id) return '';
+        return id.length > 16 ? id.slice(0, 12) + '…' + id.slice(-4) : id;
+      }
+
+      // ---------- Date & Time Helpers ----------
+      const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+      function pad2(n) { return String(n).padStart(2, '0'); }
+      function getDateStr(d) {
+        return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+      }
+      function getDisplayDateStr(d) {
+        return d.getFullYear() + '/' + pad2(d.getMonth() + 1) + '/' + pad2(d.getDate()) + ' (週' + WEEKDAYS[d.getDay()] + ')';
+      }
+      function getTimeStr(d) {
+        return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+      }
+      function getDateTimeStr(d) {
+        return getDateStr(d) + ' ' + getTimeStr(d);
+      }
+      function formatDuration(ms) {
+        const safeMs = Math.max(0, ms);
+        const totalSec = Math.floor(safeMs / 1000);
+        const hrs = Math.floor(totalSec / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        const secs = totalSec % 60;
+        const hoursDecimal = (safeMs / 3600000).toFixed(2);
+        return {
+          text: `${hrs} 小時 ${mins} 分 ${secs} 秒`,
+          clock: `${pad2(hrs)}:${pad2(mins)}:${pad2(secs)}`,
+          decimal: hoursDecimal
+        };
+      }
+
+      // ---------- Haversine Distance (meters) ----------
+      function calcDistanceMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const toRad = (deg) => (deg * Math.PI) / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a =
+          Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+          Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return Math.round(R * c);
+      }
+
+      // ---------- 官方固定設定（直接寫入 APP，使用者無法修改） ----------
+      const OFFICIAL_CONFIG = Object.freeze({
+        // 臺大農場農藝分場 GPS 中心座標與允許打卡半徑（公尺）
+        FARM_LAT: 25.015646311207387,
+        FARM_LNG: 121.54076237456675,
+        FARM_RADIUS_METERS: 200,
+        // 官方集中彙整 Google 試算表 Apps Script 網頁應用程式網址
+        OFFICIAL_SHEET_WEBAPP_URL: 'https://script.google.com/macros/s/AKfycbznpffYqbW3241bBw3QGv-_VpIerOK5cotol7h1ul_BwUNImFMYsptyPj2lT9h0opgI/exec'
+      });
+
+      // ---------- App State ----------
+      const defaultState = {
+        deviceId: generateDeviceId(),
+        registeredUser: null,     // { name, deviceId, registeredAt }
+        recordsSheet: [],         // [{ id, date, name, deviceId, duty, checkInTs, checkInTime, checkOutTs, checkOutTime, durationText, durationHours, checkInGps, checkOutGps }]
+        pendingUploads: [],       // 若當下離線暫存，連線後自動補傳至官方資料表
+        simDayOffset: 0
+      };
+
+      const saved = loadStorage();
+      let state = saved ? Object.assign({}, defaultState, saved) : Object.assign({}, defaultState);
+      if (!state.deviceId) state.deviceId = generateDeviceId();
+      if (state.registeredUser && !state.registeredUser.deviceId) {
+        state.registeredUser.deviceId = state.deviceId;
+      }
+      if (!Array.isArray(state.recordsSheet)) state.recordsSheet = [];
+      if (!Array.isArray(state.pendingUploads)) state.pendingUploads = [];
+
+      // Transient UI state
+      let activeTab = 'punch';
+      let selectedDuty = '';
+      let currentGps = {
+        lat: null,
+        lng: null,
+        distance: null,
+        inRange: false,
+        status: 'loading', // 'loading' | 'ok' | 'error'
+        errorMsg: ''
+      };
+      let clockIntervalId = null;
+      let toastTimerId = null;
+
+      // ---------- DOM Elements ----------
+      const el = (id) => document.getElementById(id);
+
+      // ---------- Toast ----------
+      function showToast(msg) {
+        const toast = el('toastEl');
+        el('toastText').textContent = msg;
+        toast.classList.remove('opacity-0');
+        toast.classList.add('opacity-100');
+        if (toastTimerId) clearTimeout(toastTimerId);
+        toastTimerId = setTimeout(() => {
+          toast.classList.remove('opacity-100');
+          toast.classList.add('opacity-0');
+        }, 2600);
+      }
+
+      // ---------- Current Virtual Date (supports "Simulate Next Day") ----------
+      function getNow() {
+        const d = new Date();
+        if (state.simDayOffset) {
+          d.setDate(d.getDate() + state.simDayOffset);
+        }
+        return d;
+      }
+
+      // ---------- Find Active (Unclosed) Check-In Record for This Device ----------
+      function getActiveCheckInRecord() {
+        if (!state.registeredUser) return null;
+        const todayStr = getDateStr(getNow());
+        for (let i = state.recordsSheet.length - 1; i >= 0; i--) {
+          const r = state.recordsSheet[i];
+          const rDev = r.deviceId || r.imei;
+          if (r.date === todayStr && rDev === state.registeredUser.deviceId && !r.checkOutTime) {
+            return r;
+          }
+        }
+        return null;
+      }
+
+      // ---------- Automatic Upload to Official Central Google Sheet ----------
+      function hasOfficialEndpoint() {
+        return Boolean(
+          OFFICIAL_CONFIG.OFFICIAL_SHEET_WEBAPP_URL &&
+          OFFICIAL_CONFIG.OFFICIAL_SHEET_WEBAPP_URL.startsWith('https://')
+        );
+      }
+
+      async function flushPendingUploadsSilently() {
+        if (!hasOfficialEndpoint() || state.pendingUploads.length === 0) return;
+        const queue = state.pendingUploads.slice();
+        const failed = [];
+        for (const item of queue) {
+          try {
+            await fetch(OFFICIAL_CONFIG.OFFICIAL_SHEET_WEBAPP_URL, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify(item)
+            });
+          } catch (e) {
+            failed.push(item);
+          }
+        }
+        state.pendingUploads = failed;
+        saveStorage(state);
+      }
+
+      async function uploadToOfficialSheet(payload) {
+        if (!hasOfficialEndpoint()) {
+          state.pendingUploads.push(payload);
+          saveStorage(state);
+          return false;
+        }
+        try {
+          await fetch(OFFICIAL_CONFIG.OFFICIAL_SHEET_WEBAPP_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          flushPendingUploadsSilently();
+          return true;
+        } catch (err) {
+          state.pendingUploads.push(payload);
+          saveStorage(state);
+          return false;
+        }
+      }
+
+      // ---------- GPS Evaluation (強制使用手機真實 GPS 並核對官方農場範圍) ----------
+      function evaluateGps() {
+        const farmLat = OFFICIAL_CONFIG.FARM_LAT;
+        const farmLng = OFFICIAL_CONFIG.FARM_LNG;
+        const farmRadius = OFFICIAL_CONFIG.FARM_RADIUS_METERS;
+        if (!navigator.geolocation) {
+          currentGps.status = 'error';
+          currentGps.inRange = false;
+          currentGps.errorMsg = '此裝置或瀏覽器不支援 GPS 定位功能';
+          renderAll();
+          return;
+        }
+        currentGps.status = 'loading';
+        currentGps.inRange = false;
+        renderAll();
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            currentGps.lat = Number(pos.coords.latitude.toFixed(6));
+            currentGps.lng = Number(pos.coords.longitude.toFixed(6));
+            currentGps.distance = calcDistanceMeters(currentGps.lat, currentGps.lng, farmLat, farmLng);
+            currentGps.inRange = currentGps.distance <= farmRadius;
+            currentGps.status = 'ok';
+            currentGps.errorMsg = '';
+            renderAll();
+          },
+          () => {
+            currentGps.status = 'error';
+            currentGps.inRange = false;
+            currentGps.errorMsg = '無法取得目前 GPS 位置，請確認手機已開啟定位權限後點選「重測」';
+            renderAll();
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        );
+      }
+
+      // ---------- Render Functions ----------
+
+      function renderHeader() {
+        const badge = el('connectionBadge');
+        if (hasOfficialEndpoint()) {
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>自動上傳中';
+        } else {
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>測試模式';
+        }
+
+        if (state.registeredUser) {
+          el('headerSubtitle').textContent = '已綁定本機專屬裝置識別碼';
+          el('headerUserBar').classList.remove('hidden');
+          el('headerUserName').textContent = state.registeredUser.name;
+          el('headerDeviceId').textContent = shortDeviceId(state.registeredUser.deviceId);
+        } else {
+          el('headerSubtitle').textContent = '首次使用請先註冊綁定裝置';
+          el('headerUserBar').classList.add('hidden');
+        }
+      }
+
+      function renderGpsCard() {
+        const card = el('gpsStatusCard');
+        const iconWrap = el('gpsIconWrap');
+        const title = el('gpsStatusTitle');
+        const desc = el('gpsStatusDesc');
+        const meta = el('gpsCoordMeta');
+
+        if (currentGps.status === 'loading') {
+          card.className = 'rounded-2xl p-4 border bg-sky-50 border-sky-200 text-sky-900';
+          iconWrap.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-sky-100 text-sky-700';
+          title.textContent = '正在取得 GPS 座標...';
+          desc.textContent = '系統正在核對您與農場的距離';
+          meta.textContent = '';
+          return;
+        }
+
+        if (currentGps.status === 'error') {
+          card.className = 'rounded-2xl p-4 border bg-rose-50 border-rose-200 text-rose-900';
+          iconWrap.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-rose-100 text-rose-600';
+          title.textContent = 'GPS 定位檢核未通過';
+          desc.textContent = currentGps.errorMsg;
+          meta.textContent = '';
+          return;
+        }
+
+        meta.textContent = `GPS: ${currentGps.lat}, ${currentGps.lng} ｜ 距離農場中心 ${currentGps.distance}m (上限 ${OFFICIAL_CONFIG.FARM_RADIUS_METERS}m)`;
+
+        if (currentGps.inRange) {
+          card.className = 'rounded-2xl p-4 border bg-emerald-50 border-emerald-200 text-emerald-900';
+          iconWrap.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-emerald-100 text-emerald-700';
+          title.textContent = '定位檢核通過：位於農場範圍內';
+          desc.textContent = '可以進行下方打卡簽到退操作';
+        } else {
+          card.className = 'rounded-2xl p-4 border bg-rose-50 border-rose-200 text-rose-900';
+          iconWrap.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-rose-100 text-rose-600';
+          title.textContent = '定位檢核未通過';
+          desc.textContent = '目前你不在農場範圍內';
+        }
+      }
+
+      function renderDutySelection() {
+        const cards = document.querySelectorAll('#dutyCategoryList .duty-card');
+        cards.forEach((btn) => {
+          const val = btn.getAttribute('data-duty');
+          const dotInner = btn.querySelector('.radio-dot span');
+          const dotOuter = btn.querySelector('.radio-dot');
+          if (val === selectedDuty) {
+            btn.classList.add('selected');
+            dotOuter.classList.remove('border-slate-300');
+            dotOuter.classList.add('border-emerald-600');
+            dotInner.classList.remove('hidden');
+          } else {
+            btn.classList.remove('selected');
+            dotOuter.classList.add('border-slate-300');
+            dotOuter.classList.remove('border-emerald-600');
+            dotInner.classList.add('hidden');
+          }
+        });
+
+        const checkInBtn = el('checkInBtn');
+        const hint = el('checkInHint');
+        if (selectedDuty) {
+          checkInBtn.disabled = false;
+          checkInBtn.className = 'w-full py-4 rounded-2xl font-bold text-lg shadow-md transition flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 active:scale-[0.99] text-white cursor-pointer';
+          hint.textContent = `已選擇「${selectedDuty}」，點擊上方按鍵完成簽到`;
+        } else {
+          checkInBtn.disabled = true;
+          checkInBtn.className = 'w-full py-4 rounded-2xl font-bold text-lg shadow-md transition flex items-center justify-center gap-2 bg-slate-300 text-slate-500 cursor-not-allowed';
+          hint.textContent = '請先選擇一項「服勤類別」後即可簽到';
+        }
+      }
+
+      function renderPunchView() {
+        el('regDeviceIdDisplay').textContent = state.deviceId;
+
+        if (!state.registeredUser) {
+          el('viewRegister').classList.remove('hidden');
+          el('viewMainPunch').classList.add('hidden');
+          return;
+        }
+
+        el('viewRegister').classList.add('hidden');
+        el('viewMainPunch').classList.remove('hidden');
+        renderGpsCard();
+
+        if (currentGps.status === 'loading') {
+          el('outOfRangeBox').classList.add('hidden');
+          el('inRangePunchBox').classList.add('hidden');
+          return;
+        }
+
+        if (!currentGps.inRange) {
+          el('outOfRangeBox').classList.remove('hidden');
+          el('inRangePunchBox').classList.add('hidden');
+          el('outOfRangeDetail').textContent =
+            currentGps.status === 'error'
+              ? currentGps.errorMsg
+              : `目前距離農場中心約 ${currentGps.distance} 公尺，超過允許範圍（${OFFICIAL_CONFIG.FARM_RADIUS_METERS} 公尺）。`;
+          return;
+        }
+
+        el('outOfRangeBox').classList.add('hidden');
+        el('inRangePunchBox').classList.remove('hidden');
+
+        const activeRec = getActiveCheckInRecord();
+        if (!activeRec) {
+          // 尚未簽到或已簽退：回到一開始的簽到畫面（顯示服勤類別 + 僅顯示「簽到」按鍵）
+          el('stateNotCheckedIn').classList.remove('hidden');
+          el('stateCheckedIn').classList.add('hidden');
+          renderDutySelection();
+        } else {
+          // 已簽到（尚未簽退）：不再顯示服勤類別，僅顯示現在時間與「簽退」按鍵
+          el('stateNotCheckedIn').classList.add('hidden');
+          el('stateCheckedIn').classList.remove('hidden');
+          el('activeCheckInTime').textContent = activeRec.checkInTime;
+        }
+      }
+
+      function getPersonalRecords() {
+        if (!state.registeredUser) return [];
+        return state.recordsSheet.filter((r) => (r.deviceId || r.imei) === state.registeredUser.deviceId);
+      }
+
+      function renderSheetsView() {
+        const myRecords = getPersonalRecords();
+        const now = getNow();
+        const currentYear = now.getFullYear();
+        const yearStartStr = `${currentYear}-01-01`;
+        const todayStr = getDateStr(now);
+
+        el('ytdPeriodLabel').textContent = `${currentYear}/01/01 ～ ${currentYear}/${pad2(now.getMonth() + 1)}/${pad2(now.getDate())}`;
+
+        let envEduMs = 0;
+        let otherMs = 0;
+        myRecords.forEach((r) => {
+          if (!r.checkOutTs || !r.checkInTs) return;
+          if (r.date >= yearStartStr && r.date <= todayStr) {
+            const diff = Math.max(0, r.checkOutTs - r.checkInTs);
+            if (r.duty === '環境教育解說' || r.duty === '稻香館') {
+              envEduMs += diff;
+            } else if (r.duty === '其他') {
+              otherMs += diff;
+            }
+          }
+        });
+
+        const envFmt = formatDuration(envEduMs);
+        const otherFmt = formatDuration(otherMs);
+        el('envEduHoursDecimal').textContent = envFmt.decimal;
+        el('envEduHoursDetail').textContent = envFmt.text;
+        el('otherHoursDecimal').textContent = otherFmt.decimal;
+        el('otherHoursDetail').textContent = otherFmt.text;
+
+        el('recordCountBadge').textContent = myRecords.length;
+        el('personalRecordSubtitle').textContent = state.registeredUser
+          ? `${state.registeredUser.name} 的個人服勤打卡紀錄（已自動同步彙整至官方資料表）`
+          : '完成註冊並簽到後，將顯示您個人的打卡紀錄';
+
+        const recBody = el('recordsTableBody');
+        if (myRecords.length === 0) {
+          recBody.innerHTML = '<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">尚無個人打卡紀錄，完成簽到後將即時顯示於此</td></tr>';
+        } else {
+          recBody.innerHTML = myRecords.slice().reverse().map((r) => `
+            <tr class="hover:bg-slate-50">
+              <td class="px-3 py-2.5 font-mono text-slate-700">${r.date}</td>
+              <td class="px-3 py-2.5">
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">${r.duty}</span>
+              </td>
+              <td class="px-3 py-2.5 font-mono text-slate-700">${r.checkInTime}</td>
+              <td class="px-3 py-2.5 font-mono ${r.checkOutTime ? 'text-slate-700' : 'text-amber-600 font-medium'}">${r.checkOutTime || '服勤中'}</td>
+              <td class="px-3 py-2.5 font-medium text-emerald-700">${r.durationText || '-'}</td>
+            </tr>
+          `).join('');
+        }
+      }
+
+      function renderSettingsView() {
+        const nameEl = el('settingsBoundName');
+        const devEl = el('settingsBoundDevice');
+        const btnEl = el('resetDeviceBtn');
+        if (state.registeredUser) {
+          nameEl.textContent = state.registeredUser.name;
+          devEl.textContent = shortDeviceId(state.registeredUser.deviceId);
+          btnEl.disabled = false;
+          btnEl.className = 'w-full py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer';
+        } else {
+          nameEl.textContent = '尚未綁定';
+          devEl.textContent = shortDeviceId(state.deviceId);
+          btnEl.disabled = true;
+          btnEl.className = 'w-full py-3 px-4 rounded-xl bg-slate-200 text-slate-400 text-sm font-semibold flex items-center justify-center gap-2 cursor-not-allowed';
+        }
+      }
+
+      function renderTabs() {
+        el('tabPunch').classList.toggle('hidden', activeTab !== 'punch');
+        el('tabSheets').classList.toggle('hidden', activeTab !== 'sheets');
+        el('tabSettings').classList.toggle('hidden', activeTab !== 'settings');
+
+        const map = { punch: 'navPunch', sheets: 'navSheets', settings: 'navSettings' };
+        Object.keys(map).forEach((k) => {
+          const btn = el(map[k]);
+          if (k === activeTab) {
+            btn.className = 'nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-emerald-700 font-semibold text-xs';
+          } else {
+            btn.className = 'nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-slate-400 hover:text-slate-700 text-xs';
+          }
+        });
+      }
+
+      function updateClock() {
+        const now = getNow();
+        el('liveDateDisplay').textContent = getDisplayDateStr(now);
+        el('liveTimeDisplay').textContent = getTimeStr(now);
+
+        const activeRec = getActiveCheckInRecord();
+        if (activeRec) {
+          const elapsed = formatDuration(now.getTime() - activeRec.checkInTs);
+          el('elapsedTimer').textContent = elapsed.clock;
+        }
+      }
+
+      function renderAll() {
+        renderHeader();
+        renderTabs();
+        renderPunchView();
+        renderSheetsView();
+        renderSettingsView();
+        updateClock();
+        if (window.lucide) {
+          window.lucide.createIcons();
+        }
+      }
+
+      // ---------- Event Listeners ----------
+      // 1. Registration Submit
+      el('registerForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = el('regNameInput').value.trim();
+        if (!name) {
+          showToast('請輸入您的姓名');
+          return;
+        }
+        const nowStr = getDateTimeStr(getNow());
+        const userObj = {
+          name: name,
+          deviceId: state.deviceId,
+          registeredAt: nowStr
+        };
+        state.registeredUser = userObj;
+        saveStorage(state);
+        uploadToOfficialSheet({ action: 'register', ...userObj });
+        el('regNameInput').value = '';
+        showToast(`註冊成功！歡迎 ${name}，已綁定本機識別碼`);
+        evaluateGps();
+      });
+
+      // 2. Duty Category Selection (Single Choice)
+      el('dutyCategoryList').addEventListener('click', (e) => {
+        const btn = e.target.closest('.duty-card');
+        if (!btn) return;
+        selectedDuty = btn.getAttribute('data-duty');
+        renderDutySelection();
+      });
+
+      // 3. Check-In Button
+      el('checkInBtn').addEventListener('click', () => {
+        if (!state.registeredUser || !currentGps.inRange || !selectedDuty) return;
+        const now = getNow();
+        const rec = {
+          id: 'rec_' + Date.now(),
+          date: getDateStr(now),
+          name: state.registeredUser.name,
+          deviceId: state.registeredUser.deviceId,
+          duty: selectedDuty,
+          checkInTs: now.getTime(),
+          checkInTime: getTimeStr(now),
+          checkOutTs: null,
+          checkOutTime: '',
+          durationText: '',
+          durationHours: '',
+          checkInGps: `${currentGps.lat},${currentGps.lng}`,
+          checkOutGps: ''
+        };
+        state.recordsSheet.push(rec);
+        selectedDuty = '';
+        saveStorage(state);
+        uploadToOfficialSheet({
+          action: 'checkin',
+          date: rec.date,
+          name: rec.name,
+          deviceId: rec.deviceId,
+          duty: rec.duty,
+          checkInTime: rec.checkInTime,
+          gps: rec.checkInGps
+        });
+        showToast(hasOfficialEndpoint()
+          ? `簽到完成（${rec.duty} ${rec.checkInTime}），已自動上傳`
+          : `簽到完成（${rec.duty} ${rec.checkInTime}）`);
+        renderAll();
+      });
+
+      // 4. Check-Out Button (簽退後立即回到一開始的簽到畫面，不限次數)
+      el('checkOutBtn').addEventListener('click', () => {
+        const rec = getActiveCheckInRecord();
+        if (!rec || !currentGps.inRange) return;
+        const now = getNow();
+        const dur = formatDuration(now.getTime() - rec.checkInTs);
+        rec.checkOutTs = now.getTime();
+        rec.checkOutTime = getTimeStr(now);
+        rec.durationText = dur.text;
+        rec.durationHours = dur.decimal;
+        rec.checkOutGps = `${currentGps.lat},${currentGps.lng}`;
+        selectedDuty = '';
+        saveStorage(state);
+        uploadToOfficialSheet({
+          action: 'checkout',
+          date: rec.date,
+          name: rec.name,
+          deviceId: rec.deviceId || rec.imei,
+          duty: rec.duty,
+          checkInTime: rec.checkInTime,
+          checkInGps: rec.checkInGps,
+          checkOutTime: rec.checkOutTime,
+          durationText: rec.durationText,
+          durationHours: rec.durationHours,
+          gps: rec.checkOutGps
+        });
+        showToast(hasOfficialEndpoint()
+          ? `簽退完成（${rec.durationText}），已自動上傳`
+          : `簽退完成！總工作時間：${rec.durationText}`);
+        renderAll();
+      });
+
+      // 5. GPS Refresh Control
+      el('refreshGpsBtn').addEventListener('click', () => {
+        evaluateGps();
+        showToast('正在重新檢核 GPS 位置...');
+      });
+
+
+      // 6. Bottom Navigation & Sheet Sub-tabs
+      el('navPunch').addEventListener('click', () => { activeTab = 'punch'; renderAll(); });
+      el('navSheets').addEventListener('click', () => { activeTab = 'sheets'; renderAll(); });
+      el('navSettings').addEventListener('click', () => { activeTab = 'settings'; renderAll(); });
+
+
+
+      // 8. Settings Handler (僅保留「解除綁定手機」)
+      el('resetDeviceBtn').addEventListener('click', () => {
+        if (!state.registeredUser) return;
+        el('unbindModal').classList.remove('hidden');
+      });
+
+      el('cancelUnbindBtn').addEventListener('click', () => {
+        el('unbindModal').classList.add('hidden');
+      });
+
+      el('confirmUnbindBtn').addEventListener('click', () => {
+        el('unbindModal').classList.add('hidden');
+        state.deviceId = generateDeviceId();
+        state.registeredUser = null;
+        selectedDuty = '';
+        activeTab = 'punch';
+        saveStorage(state);
+        renderAll();
+        showToast('已解除綁定手機，請重新申請帳號');
+      });
+
+      // ---------- Init ----------
+      if (clockIntervalId) clearInterval(clockIntervalId);
+      clockIntervalId = setInterval(updateClock, 1000);
+      flushPendingUploadsSilently();
+      evaluateGps();
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>
